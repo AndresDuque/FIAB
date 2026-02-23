@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Trophy, Medal, Award, Users } from "lucide-react";
+import { Trophy, Medal, Award, Users, RotateCcw } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -40,10 +40,10 @@ const PENALTIES = [
 ];
 
 const ADVANTAGES = [
-  "You can choose your opponent's team.",
-  "You can modifye your oppoent's team lineup.",
-  "In the first half, all the corners of your opponent must be given to you.",
-  "In the second half, the last 15 minutes you can choose who plays instead of your opponent."
+  "You can choose your opponent's team. (One minute to choose it).",
+  "You can modify your opponent's team lineup. (Two minutes maximum).",
+  "All the corners of your opponent must be given to you during the first half.",
+  "You must select a different player to act as your opponent for the final 20 minutes of the second half."
 ];
 
 const ROUND_NAMES = ["Round of 16", "Quarter Finals", "Semi Finals", "Final"];
@@ -60,7 +60,9 @@ const shuffleArray = <T,>(array: T[]): T[] => {
 
 export const TournamentBracket = ({ participants }: TournamentBracketProps) => {
   const [rounds, setRounds] = useState<Match[][]>([]);
-  
+  const [advantageShownForMatches, setAdvantageShownForMatches] = useState<Set<string>>(new Set());
+  const [bracketKey, setBracketKey] = useState(0);
+
   const [penaltyDialog, setPenaltyDialog] = useState<{
     isOpen: boolean;
     penalty: string;
@@ -74,9 +76,11 @@ export const TournamentBracket = ({ participants }: TournamentBracketProps) => {
   const [advantageDialog, setAdvantageDialog] = useState<{
     isOpen: boolean;
     advantage: string;
+    matchId: string;
   }>({
     isOpen: false,
-    advantage: ""
+    advantage: "",
+    matchId: ""
   });
 
   // Initialize bracket based on number of participants
@@ -127,27 +131,53 @@ export const TournamentBracket = ({ participants }: TournamentBracketProps) => {
     for (let round = 1; round < totalRounds; round++) {
       const roundMatches: Match[] = [];
       const prevRoundSize = initialRounds[round - 1].length;
-      
+
       for (let i = 0; i < prevRoundSize / 2; i++) {
         roundMatches.push({
           id: `r${round}-m${i}`,
           roundIndex: round
         });
       }
-      
+
       initialRounds.push(roundMatches);
     }
-    
-    setRounds(initialRounds);
-  }, [participants]);
 
-  const showAdvantage = () => {
+    // Propagate first-round bye winners to subsequent rounds
+    // Only first-round matches can have true byes (missing opponent)
+    // Later rounds wait for opponents to be determined through actual matches
+    initialRounds[0].forEach((match, matchIndex) => {
+      if (match.winner) {
+        const nextMatchIndex = Math.floor(matchIndex / 2);
+        const isFirstPlayer = matchIndex % 2 === 0;
+        const playerKey = isFirstPlayer ? 'player1' : 'player2';
+
+        if (initialRounds[1] && initialRounds[1][nextMatchIndex]) {
+          initialRounds[1][nextMatchIndex][playerKey] = match.winner;
+        }
+      }
+    });
+
+    setRounds(initialRounds);
+    setAdvantageShownForMatches(new Set());
+  }, [participants, bracketKey]);
+
+  const showAdvantage = (matchId: string) => {
     const randomAdvantage = ADVANTAGES[Math.floor(Math.random() * ADVANTAGES.length)];
     setAdvantageDialog({
       isOpen: true,
-      advantage: randomAdvantage
+      advantage: randomAdvantage,
+      matchId: matchId
     });
   };
+
+  const confirmAdvantage = () => {
+    setAdvantageShownForMatches(prev => new Set(prev).add(advantageDialog.matchId));
+    setAdvantageDialog({ ...advantageDialog, isOpen: false });
+  };
+
+  const resetTournament = useCallback(() => {
+    setBracketKey(prev => prev + 1);
+  }, []);
 
   const selectWinner = (matchId: string, winner: Participant, loser: Participant) => {
     const randomPenalty = PENALTIES[Math.floor(Math.random() * PENALTIES.length)];
@@ -188,63 +218,76 @@ export const TournamentBracket = ({ participants }: TournamentBracketProps) => {
     setRounds(updatedRounds);
   };
 
-  const MatchCard = ({ match, title }: { match: Match; title: string }) => (
-    <Card 
-      className="bg-gradient-card border-border hover:border-primary/50 transition-all duration-300 cursor-pointer"
-      onClick={(e) => {
-        // Only show advantage if clicking the card itself, not the player buttons
-        if ((e.target as HTMLElement).closest('.player-button')) return;
-        if (match.player1 && match.player2 && !match.winner) {
-          showAdvantage();
-        }
-      }}
-    >
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm text-center text-muted-foreground">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="space-y-2">
-          <div 
-            className={`player-button flex items-center justify-between p-2 bg-secondary/30 rounded border cursor-pointer hover:bg-secondary/50 transition-colors ${
-              match.winner?.id === match.player1?.id ? 'border-primary' : ''
-            }`}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (match.player1 && match.player2 && !match.winner) {
-                selectWinner(match.id, match.player1, match.player2);
-              }
-            }}
-          >
-            <span className="font-medium">
-              {match.player1?.name || 'TBD'}
-            </span>
-            {match.winner?.id === match.player1?.id && (
-              <Badge variant="default" className="bg-primary">W</Badge>
-            )}
+  const MatchCard = ({ match, title }: { match: Match; title: string }) => {
+    const canSelectWinner = match.player1 && match.player2 && !match.winner && advantageShownForMatches.has(match.id);
+    const needsAdvantage = match.player1 && match.player2 && !match.winner && !advantageShownForMatches.has(match.id);
+
+    return (
+      <Card
+        className={`bg-gradient-card border-border transition-all duration-300 ${
+          needsAdvantage ? 'hover:border-primary/50 cursor-pointer' : ''
+        }`}
+        onClick={(e) => {
+          // Only show advantage if clicking the card itself, not the player buttons
+          if ((e.target as HTMLElement).closest('.player-button')) return;
+          if (needsAdvantage) {
+            showAdvantage(match.id);
+          }
+        }}
+      >
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm text-center text-muted-foreground">{title}</CardTitle>
+          {needsAdvantage && (
+            <p className="text-xs text-center text-primary animate-pulse">Click card to reveal advantage</p>
+          )}
+          {canSelectWinner && (
+            <p className="text-xs text-center text-accent">Select the winner</p>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="space-y-2">
+            <div
+              className={`player-button flex items-center justify-between p-2 bg-secondary/30 rounded border transition-colors ${
+                match.winner?.id === match.player1?.id ? 'border-primary' : ''
+              } ${canSelectWinner ? 'cursor-pointer hover:bg-secondary/50' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (canSelectWinner && match.player1 && match.player2) {
+                  selectWinner(match.id, match.player1, match.player2);
+                }
+              }}
+            >
+              <span className="font-medium">
+                {match.player1?.name || 'TBD'}
+              </span>
+              {match.winner?.id === match.player1?.id && (
+                <Badge variant="default" className="bg-primary">W</Badge>
+              )}
+            </div>
+            <div className="text-center text-xs text-muted-foreground">VS</div>
+            <div
+              className={`player-button flex items-center justify-between p-2 bg-secondary/30 rounded border transition-colors ${
+                match.winner?.id === match.player2?.id ? 'border-primary' : ''
+              } ${canSelectWinner ? 'cursor-pointer hover:bg-secondary/50' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (canSelectWinner && match.player1 && match.player2) {
+                  selectWinner(match.id, match.player2, match.player1);
+                }
+              }}
+            >
+              <span className="font-medium">
+                {match.player2?.name || 'TBD'}
+              </span>
+              {match.winner?.id === match.player2?.id && (
+                <Badge variant="default" className="bg-primary">W</Badge>
+              )}
+            </div>
           </div>
-          <div className="text-center text-xs text-muted-foreground">VS</div>
-          <div 
-            className={`player-button flex items-center justify-between p-2 bg-secondary/30 rounded border cursor-pointer hover:bg-secondary/50 transition-colors ${
-              match.winner?.id === match.player2?.id ? 'border-primary' : ''
-            }`}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (match.player1 && match.player2 && !match.winner) {
-                selectWinner(match.id, match.player2, match.player1);
-              }
-            }}
-          >
-            <span className="font-medium">
-              {match.player2?.name || 'TBD'}
-            </span>
-            {match.winner?.id === match.player2?.id && (
-              <Badge variant="default" className="bg-primary">W</Badge>
-            )}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
+        </CardContent>
+      </Card>
+    );
+  };
 
   return (
     <div className="max-w-7xl mx-auto p-6 space-y-8">
@@ -255,6 +298,16 @@ export const TournamentBracket = ({ participants }: TournamentBracketProps) => {
         <p className="text-muted-foreground">
           FIAB Tournament - {participants.length} Participants
         </p>
+        {participants.length >= 2 && (
+          <Button
+            variant="outline"
+            onClick={resetTournament}
+            className="gap-2"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Reset Tournament
+          </Button>
+        )}
       </div>
 
       {participants.length < 2 ? (
@@ -273,20 +326,27 @@ export const TournamentBracket = ({ participants }: TournamentBracketProps) => {
       ) : (
         <div className="space-y-12">
           {rounds.map((round, roundIndex) => {
-            const RoundIcon = roundIndex === rounds.length - 1 ? Trophy : 
-                             roundIndex === rounds.length - 2 ? Medal : 
+            // Check if all matches in previous round are completed
+            const previousRoundComplete = roundIndex === 0 ||
+              rounds[roundIndex - 1].every(match => match.winner);
+
+            // Don't show this round if previous round isn't complete
+            if (!previousRoundComplete) return null;
+
+            const RoundIcon = roundIndex === rounds.length - 1 ? Trophy :
+                             roundIndex === rounds.length - 2 ? Medal :
                              roundIndex === rounds.length - 3 ? Award : Users;
             const roundNames = ["Round of 16", "Quarter Finals", "Semi Finals", "Final"];
             const offset = 4 - rounds.length;
             const roundName = roundNames[roundIndex + offset] || `Round ${roundIndex + 1}`;
             const isFinal = roundIndex === rounds.length - 1;
-            
+
             return (
               <div key={roundIndex} className="space-y-6">
                 <div className="text-center">
                   <h2 className={`text-2xl font-bold flex items-center justify-center gap-2 ${
-                    isFinal ? 'text-tournament-gold' : 
-                    roundIndex === rounds.length - 2 ? 'text-tournament-silver' : 
+                    isFinal ? 'text-tournament-gold' :
+                    roundIndex === rounds.length - 2 ? 'text-tournament-silver' :
                     'text-accent'
                   }`}>
                     <RoundIcon className="h-6 w-6" />
@@ -300,9 +360,9 @@ export const TournamentBracket = ({ participants }: TournamentBracketProps) => {
                   'grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8'
                 }`}>
                   {round.map((match, matchIndex) => (
-                    <MatchCard 
-                      key={match.id} 
-                      match={match} 
+                    <MatchCard
+                      key={match.id}
+                      match={match}
                       title={isFinal ? 'FINAL' : `Match ${matchIndex + 1}`}
                     />
                   ))}
@@ -355,7 +415,7 @@ export const TournamentBracket = ({ participants }: TournamentBracketProps) => {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={advantageDialog.isOpen} onOpenChange={(open) => !open && setAdvantageDialog({ ...advantageDialog, isOpen: false })}>
+      <Dialog open={advantageDialog.isOpen} onOpenChange={(open) => !open && confirmAdvantage()}>
         <DialogContent className="bg-gradient-card border-border">
           <DialogHeader>
             <DialogTitle className="text-2xl text-center text-primary">
@@ -373,8 +433,8 @@ export const TournamentBracket = ({ participants }: TournamentBracketProps) => {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button 
-              onClick={() => setAdvantageDialog({ ...advantageDialog, isOpen: false })}
+            <Button
+              onClick={confirmAdvantage}
               className="w-full bg-gradient-primary hover:opacity-90"
             >
               Got it!
