@@ -42,7 +42,7 @@ export const LandingPage = ({ onGetStarted }: LandingPageProps) => {
         {/* Subtitle */}
         <div className="max-w-2xl mx-auto mt-8">
           <p className="text-lg text-muted-foreground leading-relaxed">
-            Get ready for the ultimate FIFA tournament experience. Eight friends, endless rivalry, one champion.
+            The most uneven tournament on the planet. Eight friends, endless rivalry, one champion.
           </p>
         </div>
 

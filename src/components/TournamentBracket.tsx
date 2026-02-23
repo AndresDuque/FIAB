@@ -30,17 +30,20 @@ interface TournamentBracketProps {
 }
 
 const PENALTIES = [
-  "You must drink a magic shot",
-  "You must play warmer-hands with Benjamin",
-  "You must play Ninja with Sepand",
-  "You have to drink a full glass of beer",
-  "You must drink a shot",
-  "You must play penalties with the winner",
-  "You must do 15 bulgarian squads"
+  "Loser of Rock-Paper-Scissor (bo1) with Javi must drink a magic shot.",
+  "You must play warmer-hands with Benjamin.",
+  "You must play Ninja with Sepand.",
+  "Twint request of 10CHF to a friend choosen by Andres.",
+  "You must drink the MAGIG shot.",
+  "You must eat chicken from Wuhan.",
+  "You must do 15 bulgarian squads on your left leg while playing warmer-hands with Pablo."
 ];
 
 const ADVANTAGES = [
-  "You can choose your opponent's team"
+  "You can choose your opponent's team.",
+  "You can modifye your oppoent's team lineup.",
+  "In the first half, all the corners of your opponent must be given to you.",
+  "In the second half, the last 15 minutes you can choose who plays instead of your opponent."
 ];
 
 const ROUND_NAMES = ["Round of 16", "Quarter Finals", "Semi Finals", "Final"];
