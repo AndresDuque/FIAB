@@ -18,36 +18,24 @@ export const LandingPage = ({ onGetStarted }: LandingPageProps) => {
           </div>
         </div>
 
-        {/* Coming Soon Section */}
-        <div className="space-y-6 animate-float">
-          <div className="text-3xl md:text-4xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-            Coming Soon
-          </div>
-          <div className="text-xl md:text-2xl font-semibold text-accent">
-            28th February 2026
-          </div>
-        </div>
-
-        {/* Decorative Elements */}
-        <div className="flex justify-center space-x-8 mt-12">
-          {[...Array(3)].map((_, i) => (
-            <div
-              key={i}
-              className="w-3 h-3 bg-primary rounded-full animate-pulse"
-              style={{ animationDelay: `${i * 0.5}s` }}
-            />
-          ))}
+        {/* Stats Row */}
+        <div className="flex justify-center items-center gap-6 text-lg font-semibold animate-float">
+          <span className="text-primary">Up to 16 players</span>
+          <span className="text-muted-foreground">|</span>
+          <span className="text-primary">Single Elimination</span>
+          <span className="text-muted-foreground">|</span>
+          <span className="text-primary">1 Champion</span>
         </div>
 
         {/* Subtitle */}
-        <div className="max-w-2xl mx-auto mt-8">
+        <div className="max-w-2xl mx-auto">
           <p className="text-lg text-muted-foreground leading-relaxed">
             The most uneven tournament on the planet. Eight friends, endless rivalry, one champion.
           </p>
         </div>
 
-        {/* Get Started Button - currently hidden. To make visible, remove the "hidden" class below */}
-        <div className="mt-12 hidden">
+        {/* Get Started Button */}
+        <div className="mt-12">
           <Button 
             size="lg" 
             onClick={onGetStarted}

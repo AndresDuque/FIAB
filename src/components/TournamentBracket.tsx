@@ -36,7 +36,7 @@ const PENALTIES = [
   "Twint request of 10CHF to a friend choosen by Andres.",
   "You must drink the MAGIG shot.",
   "You must eat chicken from Wuhan.",
-  "You must do 15 bulgarian squads on your left leg while playing warmer-hands with Pablo."
+  "You must do 15 bulgarian squads on your left leg while playing a thumb fight with Pablo."
 ];
 
 const ADVANTAGES = [

@@ -27,24 +27,22 @@ export const Navigation = ({ activeTab, onTabChange }: NavigationProps) => {
               <FileText className="h-4 w-4" />
               Rules
             </Button>
-            <div className="flex gap-2 invisible">
-              <Button
-                variant={activeTab === 'tournament' ? 'default' : 'ghost'}
-                onClick={() => onTabChange('tournament')}
-                className="flex items-center gap-2"
-              >
-                <Trophy className="h-4 w-4" />
-                Tournament
-              </Button>
-              <Button
-                variant={activeTab === 'participants' ? 'default' : 'ghost'}
-                onClick={() => onTabChange('participants')}
-                className="flex items-center gap-2"
-              >
-                <Users className="h-4 w-4" />
-                Participants
-              </Button>
-            </div>
+            <Button
+              variant={activeTab === 'participants' ? 'default' : 'ghost'}
+              onClick={() => onTabChange('participants')}
+              className="flex items-center gap-2"
+            >
+              <Users className="h-4 w-4" />
+              Participants
+            </Button>
+            <Button
+              variant={activeTab === 'tournament' ? 'default' : 'ghost'}
+              onClick={() => onTabChange('tournament')}
+              className="flex items-center gap-2"
+            >
+              <Trophy className="h-4 w-4" />
+              Tournament
+            </Button>
           </div>
         </div>
       </div>
